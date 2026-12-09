@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.jagent</groupId>
+        <artifactId>jagent-parent</artifactId>
+        <version>0.1.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>jagent-examples</artifactId>
+    <name>${project.artifactId}</name>
+    <description>Common Spring AI usage examples: chat client, tool calling, multi-model routing, structured output, mock testing and the jagent-runtime quickstart</description>
+
+    <dependencies>
+        <dependency>
+            <groupId>com.jagent</groupId>
+            <artifactId>jagent-runtime</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- OpenAI-compatible chat model client (bring your own endpoint via OPENAI_BASE_URL) -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-openai</artifactId>
+        </dependency>
+        <!-- ChatClient fluent API (separate artifact since Spring AI 2.x) -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-client-chat</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>

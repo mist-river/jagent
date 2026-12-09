@@ -1,0 +1,7 @@
+target/
+*.iml
+.idea/
+.DS_Store
+# Runtime artifacts: task workspaces and checkpoints
+data/
+build/
