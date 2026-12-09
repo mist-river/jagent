@@ -90,7 +90,7 @@ public final class MockTestingExample {
         System.out.println("status=" + task.status() + ", deliverable=" + task.deliverable());
         System.out.println("echo 调用次数=" + echoCalls.get()
                 + "（期望 1：Spring AI 2.x 工具循环由运行时驱动）");
-        if (task.status() != RuntimeTaskStatus.COMPLETED || echoCalls.get() != 1) {
+        if (task.status() != RuntimeTaskStatus.DONE || echoCalls.get() != 1) {
             throw new IllegalStateException("mock 验证失败: " + task);
         }
         System.out.println("OK：离线工具循环验证通过");

@@ -78,7 +78,7 @@ class SimpleAgentRuntimeTest {
                 }));
         assertThat(submitted.status()).isEqualTo(RuntimeTaskStatus.PLANNING);
         final RuntimeTask finished = awaitFinal(runtime, submitted.taskId(), 5_000);
-        assertThat(finished.status()).isEqualTo(RuntimeTaskStatus.COMPLETED);
+        assertThat(finished.status()).isEqualTo(RuntimeTaskStatus.DONE);
         assertThat(finished.deliverable()).isEqualTo("done");
         assertThat(calls.get()).isEqualTo(1);
         // events: submit STEP, run STEP, TOOL_CALL, completion STEP
@@ -105,7 +105,7 @@ class SimpleAgentRuntimeTest {
                 Executors.newVirtualThreadPerTaskExecutor());
         final RuntimeTask submitted = runtime.submit(new GoalSpec("g", "", Map.of()), List.of());
         final RuntimeTask finished = awaitFinal(runtime, submitted.taskId(), 5_000);
-        assertThat(finished.status()).isEqualTo(RuntimeTaskStatus.COMPLETED);
+        assertThat(finished.status()).isEqualTo(RuntimeTaskStatus.DONE);
         assertThat(attempts.get()).isEqualTo(3);
     }
 
@@ -119,7 +119,7 @@ class SimpleAgentRuntimeTest {
                 Executors.newVirtualThreadPerTaskExecutor());
         final RuntimeTask submitted = runtime.submit(new GoalSpec("g", "", Map.of()), List.of());
         final RuntimeTask finished = awaitFinal(runtime, submitted.taskId(), 5_000);
-        assertThat(finished.status()).isEqualTo(RuntimeTaskStatus.FAILED);
+        assertThat(finished.status()).isEqualTo(RuntimeTaskStatus.ERROR);
         assertThat(finished.failure()).contains("boom");
     }
 
@@ -139,9 +139,9 @@ class SimpleAgentRuntimeTest {
         final RuntimeTask submitted = runtime.submit(new GoalSpec("g", "", Map.of()), List.of());
         Thread.sleep(50);
         final RuntimeTask cancelled = runtime.control(submitted.taskId(), RuntimeControl.CANCEL);
-        assertThat(cancelled.status()).isEqualTo(RuntimeTaskStatus.CANCELLED);
+        assertThat(cancelled.status()).isEqualTo(RuntimeTaskStatus.ABORTED);
         final RuntimeTask finalTask = awaitFinal(runtime, submitted.taskId(), 5_000);
-        assertThat(finalTask.status()).isEqualTo(RuntimeTaskStatus.CANCELLED);
+        assertThat(finalTask.status()).isEqualTo(RuntimeTaskStatus.ABORTED);
     }
 
     @Test

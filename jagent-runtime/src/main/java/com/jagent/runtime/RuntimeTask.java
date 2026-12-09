@@ -6,7 +6,7 @@ package com.jagent.runtime;
  * @param taskId      task id generated at submission, the tracking key for the whole run
  * @param goal        goal snapshot taken at submission
  * @param status      current status
- * @param failure     failure reason (null unless {@link RuntimeTaskStatus#FAILED})
+ * @param failure     failure reason (null unless {@link RuntimeTaskStatus#ERROR})
  * @param deliverable deliverable summary filled by the runtime on completion
  * @param createdAt   submission time (epoch millis)
  * @param updatedAt   time of the latest status change (epoch millis)

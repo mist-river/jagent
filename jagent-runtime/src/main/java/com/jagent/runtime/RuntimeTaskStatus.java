@@ -5,32 +5,36 @@ package com.jagent.runtime;
  *
  * <p>Runtimes map their internal state machines onto this enum; consumers (CLI,
  * pipelines) observe only this view.
+ *
+ * <p>Lifecycle: {@code PLANNING -> EXECUTING -> DONE}, with {@code ERROR} as a
+ * resumable terminal branch; {@code SUSPENDED} pauses the loop and {@code ABORTED}
+ * is the non-resumable terminal reached by cancellation.
  */
 public enum RuntimeTaskStatus {
 
-    /** Planning: the goal is being broken down before execution. */
+    /** Planning: the task is being set up before the tool-call loop starts. */
     PLANNING,
 
-    /** Waiting for a human decision (plan or step confirmation). */
-    WAITING_CONFIRM,
+    /** Awaiting a human decision before continuing. */
+    AWAITING_APPROVAL,
 
-    /** Running: the tool-call loop is executing. */
-    RUNNING,
+    /** Executing: the tool-call loop is running. */
+    EXECUTING,
 
-    /** Reviewing: checking the result against the goal. */
-    REVIEWING,
+    /** Verifying: checking the result against the goal. */
+    VERIFYING,
 
-    /** Paused: resumable. */
-    PAUSED,
+    /** Suspended: paused, resumable. */
+    SUSPENDED,
 
-    /** Completed: the deliverable was produced. */
-    COMPLETED,
+    /** Done: the deliverable was produced. */
+    DONE,
 
-    /** Failed: resumable. */
-    FAILED,
+    /** Error: the task failed; resumable. */
+    ERROR,
 
-    /** Cancelled: final, not resumable. */
-    CANCELLED;
+    /** Aborted: cancelled, final, not resumable. */
+    ABORTED;
 
     /**
      * Whether this status is final (no further transitions).
@@ -38,6 +42,6 @@ public enum RuntimeTaskStatus {
      * @return true if the task has ended
      */
     public boolean isFinal() {
-        return this == COMPLETED || this == FAILED || this == CANCELLED;
+        return this == DONE || this == ERROR || this == ABORTED;
     }
 }

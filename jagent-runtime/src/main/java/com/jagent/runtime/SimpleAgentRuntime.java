@@ -34,7 +34,7 @@ import java.util.function.Function;
  *   <li>the tool-call loop runs until the model returns plain text: tool calls in
  *       the response are resolved against the registered tools, invoked reflectively
  *       (interface methods), and fed back as {@link ToolResponseMessage};</li>
- *   <li>failed LLM calls retry with exponential backoff before the task is FAILED;</li>
+ *   <li>failed LLM calls retry with exponential backoff before the task is ERROR;</li>
  *   <li>pause / resume / cancel are cooperative: checked between rounds (a canceled
  *       task also wakes from backoff sleeps).</li>
  * </ol>
@@ -149,7 +149,7 @@ public class SimpleAgentRuntime implements AgentRuntime {
         return Optional.ofNullable(tasks.get(taskId)).map(t -> workspaces.taskDir(taskId));
     }
 
-    /** Resume a FAILED task by re-running its loop (fresh messages, same workspace). */
+    /** Resume an ERROR task by re-running its loop (fresh messages, same workspace). */
     private void rerun(final TaskState state) {
         executor.submit(new AgentExecutor(state, state.tools));
     }
@@ -205,7 +205,7 @@ public class SimpleAgentRuntime implements AgentRuntime {
         void markRunning() {
             synchronized (monitor) {
                 running = true;
-                status = RuntimeTaskStatus.RUNNING;
+                status = RuntimeTaskStatus.EXECUTING;
                 updatedAt = System.currentTimeMillis();
             }
         }
@@ -220,7 +220,7 @@ public class SimpleAgentRuntime implements AgentRuntime {
         void complete(final String text) {
             synchronized (monitor) {
                 deliverable = text;
-                status = RuntimeTaskStatus.COMPLETED;
+                status = RuntimeTaskStatus.DONE;
                 updatedAt = System.currentTimeMillis();
             }
         }
@@ -228,7 +228,7 @@ public class SimpleAgentRuntime implements AgentRuntime {
         void fail(final String reason) {
             synchronized (monitor) {
                 failure = reason;
-                status = RuntimeTaskStatus.FAILED;
+                status = RuntimeTaskStatus.ERROR;
                 updatedAt = System.currentTimeMillis();
             }
         }
@@ -237,20 +237,20 @@ public class SimpleAgentRuntime implements AgentRuntime {
             synchronized (monitor) {
                 switch (control) {
                     case PAUSE -> {
-                        if (status == RuntimeTaskStatus.PLANNING || status == RuntimeTaskStatus.RUNNING) {
+                        if (status == RuntimeTaskStatus.PLANNING || status == RuntimeTaskStatus.EXECUTING) {
                             paused = true;
-                            status = RuntimeTaskStatus.PAUSED;
+                            status = RuntimeTaskStatus.SUSPENDED;
                             updatedAt = System.currentTimeMillis();
                         }
                     }
                     case RESUME -> {
-                        if (status == RuntimeTaskStatus.PAUSED) {
+                        if (status == RuntimeTaskStatus.SUSPENDED) {
                             paused = false;
-                            status = RuntimeTaskStatus.RUNNING;
+                            status = RuntimeTaskStatus.EXECUTING;
                             updatedAt = System.currentTimeMillis();
                             monitor.notifyAll();
-                        } else if (status == RuntimeTaskStatus.FAILED) {
-                            status = RuntimeTaskStatus.RUNNING;
+                        } else if (status == RuntimeTaskStatus.ERROR) {
+                            status = RuntimeTaskStatus.EXECUTING;
                             updatedAt = System.currentTimeMillis();
                             runtime.rerun(this);
                         }
@@ -258,7 +258,7 @@ public class SimpleAgentRuntime implements AgentRuntime {
                     case CANCEL -> {
                         if (!status.isFinal()) {
                             cancelled = true;
-                            status = RuntimeTaskStatus.CANCELLED;
+                            status = RuntimeTaskStatus.ABORTED;
                             updatedAt = System.currentTimeMillis();
                             monitor.notifyAll();
                         }

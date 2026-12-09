@@ -10,7 +10,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * rate-limit window (15s/30s/60s), and an iteration bound against runaway tool loops.
  *
  * @param maxIterations     tool-call round upper bound per task (runaway-loop guard)
- * @param retries           LLM call retries after failure before the task is marked FAILED
+ * @param retries           LLM call retries after failure before the task is marked ERROR
  * @param backoffInitialMs  first retry backoff in milliseconds
  * @param backoffMultiplier backoff growth per retry
  * @param backoffMaxMs      backoff ceiling in milliseconds
