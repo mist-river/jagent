@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.jagent</groupId>
+        <artifactId>jagent-examples-mcp</artifactId>
+        <version>0.1.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>jagent-mcp-client</artifactId>
+    <name>${project.artifactId}</name>
+    <description>Agent client consuming the MCP server tools through the runtime tool loop (external ToolCallback entry)</description>
+
+    <dependencies>
+        <!-- runtime drives the tool loop; MCP tools join as external ToolCallbacks -->
+        <dependency>
+            <groupId>com.jagent</groupId>
+            <artifactId>jagent-runtime</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+        <!-- MCP client: Streamable-HTTP connection to the server -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-starter-mcp-client</artifactId>
+        </dependency>
+        <!-- OpenAI-compatible chat model (OPENAI_API_KEY / OPENAI_BASE_URL via environment) -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-openai</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- integration test: boot an in-process MCP server on a random port and
+             drive the client against it with a scripted (mock) model, no API key -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-starter-mcp-server-webmvc</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-mcp-annotations</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.jagent</groupId>
+            <artifactId>jagent-mcp-server</artifactId>
+            <version>${project.version}</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+</project>
