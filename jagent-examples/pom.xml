@@ -23,7 +23,7 @@
         <!-- OpenAI-compatible chat model client (bring your own endpoint via OPENAI_BASE_URL) -->
         <dependency>
             <groupId>org.springframework.ai</groupId>
-            <artifactId>spring-ai-openai</artifactId>
+            <artifactId>spring-ai-starter-model-openai</artifactId>
         </dependency>
         <!-- ChatClient fluent API (separate artifact since Spring AI 2.x) -->
         <dependency>
