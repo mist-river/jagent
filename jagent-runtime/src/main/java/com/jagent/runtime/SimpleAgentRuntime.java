@@ -3,6 +3,7 @@ package com.jagent.runtime;
 import com.jagent.runtime.tool.RuntimeTool;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
+import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.ToolResponseMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.chat.model.ChatModel;
@@ -109,12 +110,19 @@ public class SimpleAgentRuntime implements AgentRuntime {
 
     @Override
     public RuntimeTask submit(final GoalSpec goal, final List<RuntimeTool> tools) {
+        return submit(goal, tools, List.of());
+    }
+
+    @Override
+    public RuntimeTask submit(final GoalSpec goal, final List<RuntimeTool> tools,
+            final List<ToolCallback> externalCallbacks) {
         final String taskId = UUID.randomUUID().toString();
         final TaskState state = new TaskState(taskId, goal);
         tasks.put(taskId, state);
         workspaces.taskDir(taskId);
         journal.append(taskId, RuntimeEvent.Kind.STEP, "任务已提交");
-        executor.submit(new AgentExecutor(state, tools));
+        executor.submit(new AgentExecutor(state, tools,
+                externalCallbacks == null ? List.of() : List.copyOf(externalCallbacks)));
         return state.snapshot();
     }
 
@@ -151,7 +159,7 @@ public class SimpleAgentRuntime implements AgentRuntime {
 
     /** Resume an ERROR task by re-running its loop (fresh messages, same workspace). */
     private void rerun(final TaskState state) {
-        executor.submit(new AgentExecutor(state, state.tools));
+        executor.submit(new AgentExecutor(state, state.tools, state.externalCallbacks));
     }
 
     /**
@@ -182,6 +190,8 @@ public class SimpleAgentRuntime implements AgentRuntime {
 
         private List<RuntimeTool> tools = List.of();
 
+        private List<ToolCallback> externalCallbacks = List.of();
+
         private final Object monitor = new Object();
 
         TaskState(final String taskId, final GoalSpec goal) {
@@ -199,6 +209,12 @@ public class SimpleAgentRuntime implements AgentRuntime {
         void attachTools(final List<RuntimeTool> taskTools) {
             synchronized (monitor) {
                 this.tools = taskTools;
+            }
+        }
+
+        void attachExternalCallbacks(final List<ToolCallback> callbacks) {
+            synchronized (monitor) {
+                this.externalCallbacks = callbacks;
             }
         }
 
@@ -280,14 +296,19 @@ public class SimpleAgentRuntime implements AgentRuntime {
 
         private final List<RuntimeTool> tools;
 
-        AgentExecutor(final TaskState state, final List<RuntimeTool> tools) {
+        private final List<ToolCallback> externalCallbacks;
+
+        AgentExecutor(final TaskState state, final List<RuntimeTool> tools,
+                final List<ToolCallback> externalCallbacks) {
             this.state = state;
             this.tools = tools;
+            this.externalCallbacks = externalCallbacks;
         }
 
         @Override
         public void run() {
             state.attachTools(tools);
+            state.attachExternalCallbacks(externalCallbacks);
             state.markRunning();
             final long deadline = properties.taskTimeoutSeconds() > 0
                     ? System.currentTimeMillis() + properties.taskTimeoutSeconds() * 1000L
@@ -298,6 +319,7 @@ public class SimpleAgentRuntime implements AgentRuntime {
                 for (final RuntimeTool tool : tools) {
                     callbacks.addAll(ToolCallbackAdapter.adapt(tool));
                 }
+                callbacks.addAll(externalCallbacks);
                 final Map<String, ToolCallback> byName = new HashMap<>();
                 for (final ToolCallback callback : callbacks) {
                     byName.put(callback.getToolDefinition().name(), callback);
@@ -327,6 +349,7 @@ public class SimpleAgentRuntime implements AgentRuntime {
                                         call.id(), call.name(), invoke(callback, call)));
                             }
                             messages.add(ToolResponseMessage.builder().responses(results).build());
+                            maybeCompress(messages, model);
                         } else {
                             state.complete(output.getText() == null ? "" : output.getText());
                             workspaces.saveCheckpoint(state.taskId, state.snapshot());
@@ -420,6 +443,62 @@ public class SimpleAgentRuntime implements AgentRuntime {
                 throw new IllegalStateException("模型解析器未返回模型: " + model);
             }
             return resolved;
+        }
+
+        /**
+         * Context-budget check after each tool feedback round: when the history
+         * exceeds {@link AgentRuntimeProperties#maxContextTokens()}, the prefix is
+         * summarized into one system message and only the recent tail window stays
+         * verbatim ({@link AgentRuntimeProperties#compressionKeepLast()}).
+         * Compression failures degrade gracefully — the history stays as-is.
+         */
+        private void maybeCompress(final List<Message> messages, final ChatModel model) {
+            final int budget = properties.maxContextTokens();
+            final int keepLast = properties.compressionKeepLast();
+            if (budget <= 0 || keepLast >= messages.size() || estimateTokens(messages) <= budget) {
+                return;
+            }
+            final int compressCount = messages.size() - keepLast;
+            final String summary;
+            try {
+                summary = summarize(model, messages.subList(0, compressCount));
+            } catch (final Exception e) {
+                journal.append(state.taskId, RuntimeEvent.Kind.STEP,
+                        "上下文压缩失败（保留原消息继续）: " + e.getMessage());
+                return;
+            }
+            final List<Message> kept = new ArrayList<>(messages.subList(compressCount, messages.size()));
+            messages.clear();
+            messages.add(new SystemMessage("【历史对话摘要】" + summary));
+            messages.addAll(kept);
+            journal.append(state.taskId, RuntimeEvent.Kind.STEP,
+                    "上下文压缩: " + compressCount + " 条消息 → 摘要，保留最近 " + keepLast + " 条");
+        }
+
+        /** One summarization call: ask the same model to condense the history prefix. */
+        private String summarize(final ChatModel model, final List<Message> toCompress) {
+            final List<Message> summaryMessages = new ArrayList<>();
+            summaryMessages.add(new SystemMessage("你是对话摘要器：把以下对话压缩为不超过 200 字的摘要，"
+                    + "保留关键事实、已完成的决定与未完成事项，不要遗漏数字与专有名词。"));
+            summaryMessages.addAll(toCompress);
+            return model.call(new Prompt(summaryMessages)).getResult().getOutput().getText();
+        }
+
+        /** Rough token estimate (chars / 4): a budget knob, not a tokenizer replacement. */
+        private static int estimateTokens(final List<Message> messages) {
+            long chars = 0;
+            for (final Message message : messages) {
+                if (message instanceof ToolResponseMessage toolResponse) {
+                    for (final ToolResponseMessage.ToolResponse response : toolResponse.getResponses()) {
+                        final String data = response.responseData();
+                        chars += data == null ? 0 : data.length();
+                    }
+                } else {
+                    final String text = message.getText();
+                    chars += text == null ? 0 : text.length();
+                }
+            }
+            return (int) (chars / 4);
         }
 
         private UserMessage userMessage(final GoalSpec goal) {

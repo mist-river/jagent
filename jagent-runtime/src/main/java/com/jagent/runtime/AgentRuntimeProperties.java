@@ -17,6 +17,11 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param taskTimeoutSeconds total task time budget in seconds (0 = no limit)
  * @param workspaceDir      task workspace root directory (relative to the working
  *                          directory, or absolute)
+ * @param maxContextTokens  context budget in estimated tokens (chars/4); when the
+ *                          message history exceeds it, the prefix is summarized
+ *                          (0 = compression disabled)
+ * @param compressionKeepLast message count kept verbatim after compression (the
+ *                          recent tail window)
  */
 @ConfigurationProperties(prefix = "jagent.agent")
 public record AgentRuntimeProperties(
@@ -26,7 +31,9 @@ public record AgentRuntimeProperties(
         double backoffMultiplier,
         long backoffMaxMs,
         long taskTimeoutSeconds,
-        String workspaceDir) {
+        String workspaceDir,
+        int maxContextTokens,
+        int compressionKeepLast) {
 
     public AgentRuntimeProperties {
         if (maxIterations <= 0) {
@@ -50,10 +57,17 @@ public record AgentRuntimeProperties(
         if (workspaceDir == null || workspaceDir.isBlank()) {
             workspaceDir = "data/agent-workspaces";
         }
+        if (maxContextTokens < 0) {
+            maxContextTokens = 0;
+        }
+        if (compressionKeepLast < 0) {
+            compressionKeepLast = 4;
+        }
     }
 
     /** Property defaults (kept in sync with the compact constructor). */
     public static AgentRuntimeProperties defaults() {
-        return new AgentRuntimeProperties(200, 3, 15_000L, 2.0d, 60_000L, 3_600L, "data/agent-workspaces");
+        return new AgentRuntimeProperties(200, 3, 15_000L, 2.0d, 60_000L, 3_600L,
+                "data/agent-workspaces", 0, 4);
     }
 }

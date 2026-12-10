@@ -1,6 +1,7 @@
 package com.jagent.runtime;
 
 import com.jagent.runtime.tool.RuntimeTool;
+import org.springframework.ai.tool.ToolCallback;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -43,6 +44,31 @@ public interface AgentRuntime {
      * @return task snapshot (contains the taskId used for status/events tracking)
      */
     RuntimeTask submit(GoalSpec goal, List<RuntimeTool> tools);
+
+    /**
+     * Submit a goal with additional model-facing tool callbacks alongside the
+     * {@link RuntimeTool} surface, e.g. tools discovered over MCP and provided by
+     * the framework as {@link ToolCallback}s.
+     *
+     * <p>The runtime tool-call loop treats both sources uniformly: local
+     * {@link RuntimeTool} methods and external callbacks join the same round trip
+     * and feedback cycle.
+     *
+     * @param goal               task goal + subject scope summary
+     * @param tools              runtime tool implementations (may be empty)
+     * @param externalCallbacks  framework-provided tool callbacks (may be empty)
+     * @return task snapshot (contains the taskId used for status/events tracking)
+     * @throws UnsupportedOperationException the implementation cannot execute
+     *                                       external callbacks (fallback path)
+     */
+    default RuntimeTask submit(final GoalSpec goal, final List<RuntimeTool> tools,
+            final List<ToolCallback> externalCallbacks) {
+        if (externalCallbacks == null || externalCallbacks.isEmpty()) {
+            return submit(goal, tools);
+        }
+        throw new UnsupportedOperationException(
+                "external tool callbacks not supported by runtime type " + type());
+    }
 
     /**
      * Pull all events of a task.
