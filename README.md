@@ -21,7 +21,8 @@ JAgent 是一个基于 [Spring AI](https://spring.io/projects/spring-ai) 的 Jav
 | 模块 | 说明 |
 | --- | --- |
 | `jagent-runtime` | AgentRuntime SPI + 自研编排实现 + MockChatModel + Spring Boot 自动装配 |
-| `jagent-examples` | 6 个可运行的 Spring AI 用法示例（见下） |
+| `jagent-examples` | 8 个可运行的 Spring AI 用法示例（见下） |
+| `jagent-examples-mcp` | MCP 示例：企业 API 网关作为 MCP server + Agent 客户端经运行时工具循环消费 |
 
 ## 快速开始
 
@@ -45,9 +46,12 @@ JAgent 是一个基于 [Spring AI](https://spring.io/projects/spring-ai) 的 Jav
 JAgent 通过 Spring AI 的 OpenAI 兼容客户端接入任意 OpenAI 兼容端点（官方 API 或第三方网关均可），由环境变量驱动，代码与配置中不包含任何供应商特定信息：
 
 ```bash
-export OPENAI_API_KEY=your-api-key        # 必填，任意 OpenAI 兼容服务的密钥
-export OPENAI_BASE_URL=https://...        # 可选，自定义端点；不设则走官方 API
+export OPENAI_API_KEY=your-api-key        # 可选，默认 `dummy`（本地 llm-proxy 不校验密钥）
+export OPENAI_BASE_URL=https://...        # 可选，默认 http://127.0.0.1:8899（本地 llm-proxy）
+export OPENAI_MODEL=qwen3.7-plus          # 可选，默认 qwen3.7-plus
 ```
+
+默认值指向本地 OpenAI 兼容代理 **llm-proxy**（`127.0.0.1:8899`，需先启动），因此示例在 IDE 中点击运行即可直接调用真实模型；连官方 API 或其它网关时再通过上述变量覆盖。
 
 `jagent-runtime` 的自动装配会在容器中存在 `ChatModel` Bean 时自动装配 `AgentRuntime`（`type=simple`），无需额外配置。
 
@@ -62,6 +66,8 @@ export OPENAI_BASE_URL=https://...        # 可选，自定义端点；不设则
 | `jagent.agent.backoff-max-ms` | `60000` | 退避间隔上限（毫秒） |
 | `jagent.agent.task-timeout-seconds` | `3600` | 单次任务的超时时间（秒） |
 | `jagent.agent.workspace-dir` | `data/agent-workspaces` | 任务工作区目录（进度与草稿落盘） |
+| `jagent.agent.max-context-tokens` | `0` | 上下文 token 预算（字符数/4 估算）；超限时将历史前缀压缩为摘要（`0` = 不启用） |
+| `jagent.agent.compression-keep-last` | `4` | 压缩后保留原文的最近消息条数 |
 
 ## 核心契约
 
@@ -101,16 +107,19 @@ public interface MyTool extends RuntimeTool {
 
 ```bash
 cd jagent-examples
-export OPENAI_API_KEY=...      # mock 示例无需真实密钥
+# 无需环境变量：默认连本地 llm-proxy（127.0.0.1:8899，需先启动）；mock 示例无需密钥
 ```
 
 | 示例 | 入口类 | 说明 |
 | --- | --- | --- |
 | 基础调用 | `com.jagent.examples.basic.ChatClientBasicExample` | ChatClient 阻塞调用与流式输出 |
-| 工具调用 | `com.jagent.examples.toolcalling.ToolCallingExample` | `@Tool` 注解 POJO 与手工 `MethodToolCallback` 两种注册方式 |
+| Function Calling 协议 | `com.jagent.examples.functioncalling.FunctionCallingExample` | 真实模型 + 天气工具跑通协议三步：声明工具→调用意图→回填结果 |
+| 工具调用 | `com.jagent.examples.toolcalling.ToolCallingExample` | `@Tool` 注解 POJO 与手工 `MethodToolCallback` 两种注册方式；一次声明两个工具，模型自主选择 |
 | 多模型路由 | `com.jagent.examples.multimodel.MultiModelRoutingExample` | planner / generator 双槽位 + 运行时 model 选项路由 |
 | 结构化输出 | `com.jagent.examples.structured.StructuredOutputExample` | `entity(Class)` 反序列化 JSON 结果 |
 | Mock 测试 | `com.jagent.examples.mock.MockTestingExample` | MockChatModel 离线验证工具循环（无需密钥） |
+| 上下文压缩 | `com.jagent.examples.context.ContextCompressionExample` | 小 token 预算触发运行时对消息历史自动摘要压缩 |
+| DAG 规划执行 | `com.jagent.examples.dag.DagPlanningExample` | 五节点 DAG（研究→大纲→两节并行→汇总），上游产出注入下游上下文，失败节点级联 SKIPPED |
 | 运行时上手 | `com.jagent.examples.agent.AgentRuntimeQuickstartExample` | 真实模型 + AgentRuntime + 业务工具最小集成 |
 
 运行示例（以工具调用为例）：
@@ -119,6 +128,27 @@ export OPENAI_API_KEY=...      # mock 示例无需真实密钥
 mvn spring-boot:run -pl jagent-examples \
   -Dspring-boot.run.main-class=com.jagent.examples.toolcalling.ToolCallingExample
 ```
+
+## MCP 示例（jagent-examples-mcp）
+
+MCP（Model Context Protocol）示例分两个子模块，演示把内部业务系统（模拟）暴露为 MCP 工具，并由 Agent 运行时跨进程消费：
+
+| 子模块 | 入口类 | 说明 |
+| --- | --- | --- |
+| `jagent-mcp-server` | `com.jagent.examples.mcp.server.McpServerExample` | `@McpTool` 暴露知识库搜索与员工通讯录工具，Streamable-HTTP 协议（`POST /mcp`），无模型依赖 |
+| `jagent-mcp-client` | `com.jagent.examples.mcp.client.McpClientExample` | MCP 客户端解析远端工具，经 `AgentRuntime.submit(goal, tools, externalCallbacks)` 由运行时工具循环驱动 |
+
+先启动 server，再运行 client（client 需要真实模型密钥）：
+
+```bash
+# 终端 1：MCP server（监听 8080）
+mvn spring-boot:run -pl jagent-examples-mcp/jagent-mcp-server
+
+# 终端 2：Agent 客户端（需要 OPENAI_API_KEY）
+OPENAI_API_KEY=... mvn spring-boot:run -pl jagent-examples-mcp/jagent-mcp-client
+```
+
+`jagent-mcp-client` 的集成测试（`McpClientIntegrationTest`）以固定测试端口内嵌启动 MCP server，并用脚本化模型验证 client → server → 工具调用全链路，无需密钥与外部进程，可直接进 CI。
 
 ## 构建
 
