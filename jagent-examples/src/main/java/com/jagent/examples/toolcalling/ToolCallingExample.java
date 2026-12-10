@@ -2,7 +2,6 @@ package com.jagent.examples.toolcalling;
 
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatModel;
-import org.springframework.ai.model.tool.ToolCallingChatOptions;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.definition.ToolDefinition;
 import org.springframework.ai.tool.method.MethodToolCallback;
@@ -22,6 +21,9 @@ import java.time.LocalDate;
  *       hand-written schema (imperative, contract kept under review — the style used
  *       by jagent-runtime's {@code ToolCallbackAdapter}).</li>
  * </ol>
+ *
+ * <p>Both tools are declared in a single call and the model picks by itself which
+ * ones to invoke (multi-tool selection).
  *
  * <p>Note: method-based callbacks resolve JSON arguments by parameter name, so the
  * interface must be compiled with {@code -parameters}.
@@ -57,16 +59,14 @@ public class ToolCallingExample {
     }
 
     @Bean
-    CommandLineRunner run(final ChatModel chatModel) {
+    CommandLineRunner start(final ChatModel chatModel) {
         return args -> {
             final ChatClient client = ChatClient.builder(chatModel).build();
 
-            // 1) declarative @Tool registration
-            final String weather = client.prompt("北京今天天气怎么样？").tools(new WeatherTools()).call().content();
-            System.out.println("== @Tool ==");
-            System.out.println(weather);
+            // 1) declarative @Tool registration: schema auto-generated
+            final WeatherTools weatherTools = new WeatherTools();
 
-            // 2) imperative MethodToolCallback registration
+            // 2) imperative MethodToolCallback registration: hand-written schema
             final MethodToolCallback dateCallback = MethodToolCallback.builder()
                     .toolDefinition(ToolDefinition.builder()
                             .name("today")
@@ -78,11 +78,12 @@ public class ToolCallingExample {
                     .toolMethod(DateTool.class.getMethod("today"))
                     .toolObject(new DateToolImpl())
                     .build();
-            final String date = client.prompt("今天是几号？请调用工具查询")
-                    .options(ToolCallingChatOptions.builder().toolCallbacks(dateCallback))
+
+            // 一次声明两个工具：模型自主决定调用哪个、调用几个
+            final String answer = client.prompt("今天是几号？")
+                    .tools(weatherTools, dateCallback)
                     .call().content();
-            System.out.println("== MethodToolCallback ==");
-            System.out.println(date);
+            System.out.println(answer);
         };
     }
 }
