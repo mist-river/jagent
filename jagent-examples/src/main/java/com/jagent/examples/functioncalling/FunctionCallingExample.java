@@ -16,8 +16,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  * protocol runs end to end: tool declaration → tool-call intent → tool feedback.
  * The loop is driven by {@link ChatClient}'s built-in {@code ToolCallingAdvisor}.
  *
- * <p>Defaults point at the local llm-proxy (127.0.0.1:8899), so it runs as-is once
- * the proxy is up; override via env vars to reach any OpenAI-compatible endpoint:
+ * <p>Set {@code OPENAI_API_KEY} / {@code OPENAI_BASE_URL} for your OpenAI-compatible
+ * endpoint, then run:
  * <pre>
  * mvn spring-boot:run -pl jagent-examples \
  *   -Dspring-boot.run.main-class=com.jagent.examples.functioncalling.FunctionCallingExample

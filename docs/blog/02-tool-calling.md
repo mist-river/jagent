@@ -224,7 +224,7 @@ client.prompt("北京今天天气怎么样？今天是几号？")
       .call().content();
 ```
 
-配套示例的真实运行输出（llm-proxy → qwen3.7-plus）：
+配套示例的真实运行输出（qwen3.7-plus）：
 
 ```
 今天是 2026 年 12 月 10 日。

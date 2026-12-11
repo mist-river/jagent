@@ -46,12 +46,12 @@ JAgent 是一个基于 [Spring AI](https://spring.io/projects/spring-ai) 的 Jav
 JAgent 通过 Spring AI 的 OpenAI 兼容客户端接入任意 OpenAI 兼容端点（官方 API 或第三方网关均可），由环境变量驱动，代码与配置中不包含任何供应商特定信息：
 
 ```bash
-export OPENAI_API_KEY=your-api-key        # 可选，默认 `dummy`（本地 llm-proxy 不校验密钥）
-export OPENAI_BASE_URL=https://...        # 可选，默认 http://127.0.0.1:8899（本地 llm-proxy）
-export OPENAI_MODEL=qwen3.7-plus          # 可选，默认 qwen3.7-plus
+export OPENAI_API_KEY=your-api-key        # 你的 API 密钥
+export OPENAI_BASE_URL=https://...        # 你的 OpenAI 兼容端点地址
+export OPENAI_MODEL=...                   # 可选：模型名，默认 qwen3.7-plus
 ```
 
-默认值指向本地 OpenAI 兼容代理 **llm-proxy**（`127.0.0.1:8899`，需先启动），因此示例在 IDE 中点击运行即可直接调用真实模型；连官方 API 或其它网关时再通过上述变量覆盖。
+运行示例前设置上述环境变量指向你的 OpenAI 兼容端点（官方 API 或任意标准 OpenAI 协议的第三方网关均可）；配置中的内置默认值仅供仓库开发环境使用，使用你自己的端点时必须通过环境变量覆盖。
 
 `jagent-runtime` 的自动装配会在容器中存在 `ChatModel` Bean 时自动装配 `AgentRuntime`（`type=simple`），无需额外配置。
 
@@ -107,7 +107,7 @@ public interface MyTool extends RuntimeTool {
 
 ```bash
 cd jagent-examples
-# 无需环境变量：默认连本地 llm-proxy（127.0.0.1:8899，需先启动）；mock 示例无需密钥
+# 真实模型示例需先设置 OPENAI_API_KEY / OPENAI_BASE_URL（见上文「连接模型」）；mock 示例无需密钥
 ```
 
 | 示例 | 入口类 | 说明 |
@@ -131,21 +131,26 @@ mvn spring-boot:run -pl jagent-examples \
 
 ## MCP 示例（jagent-examples-mcp）
 
-MCP（Model Context Protocol）示例分两个子模块，演示把内部业务系统（模拟）暴露为 MCP 工具，并由 Agent 运行时跨进程消费：
+MCP（Model Context Protocol）示例分两个子模块，演示把内部业务系统（模拟）暴露为 MCP 工具，并由客户端跨进程消费：
 
 | 子模块 | 入口类 | 说明 |
 | --- | --- | --- |
 | `jagent-mcp-server` | `com.jagent.examples.mcp.server.McpServerExample` | `@McpTool` 暴露知识库搜索与员工通讯录工具，Streamable-HTTP 协议（`POST /mcp`），无模型依赖 |
-| `jagent-mcp-client` | `com.jagent.examples.mcp.client.McpClientExample` | MCP 客户端解析远端工具，经 `AgentRuntime.submit(goal, tools, externalCallbacks)` 由运行时工具循环驱动 |
+| `jagent-mcp-client` | `com.jagent.examples.mcp.client.quickstart.McpClientQuickstartExample` | 最小闭环：启动时发现远端工具（tools/list），打印工具清单，由模型经 `ChatClient` 自主调用 MCP 工具回答问题 |
+| `jagent-mcp-client` | `com.jagent.examples.mcp.client.McpClientExample` | 进阶：MCP 工具接入 Agent 运行时，经 `AgentRuntime.submit(goal, tools, externalCallbacks)` 由运行时工具循环驱动 |
 
-先启动 server，再运行 client（client 需要真实模型密钥）：
+运行前先设置 `OPENAI_API_KEY` / `OPENAI_BASE_URL`（见上文「连接模型」）。启动顺序不能反：MCP client 启动时会立刻向 server 发起 `initialize` 握手，因此必须先启动 server（终端 1）再运行 client（终端 2）；若 server 未启动，client 会以 `Client failed to initialize by explicit API call` 报错退出：
 
 ```bash
 # 终端 1：MCP server（监听 8080）
 mvn spring-boot:run -pl jagent-examples-mcp/jagent-mcp-server
 
-# 终端 2：Agent 客户端（需要 OPENAI_API_KEY）
-OPENAI_API_KEY=... mvn spring-boot:run -pl jagent-examples-mcp/jagent-mcp-client
+# 终端 2：最小 client 示例（发现工具 → 模型调用 → 回答）
+mvn spring-boot:run -pl jagent-examples-mcp/jagent-mcp-client \
+  -Dspring-boot.run.main-class=com.jagent.examples.mcp.client.quickstart.McpClientQuickstartExample
+
+# 或：Agent 运行时版 client
+mvn spring-boot:run -pl jagent-examples-mcp/jagent-mcp-client
 ```
 
 `jagent-mcp-client` 的集成测试（`McpClientIntegrationTest`）以固定测试端口内嵌启动 MCP server，并用脚本化模型验证 client → server → 工具调用全链路，无需密钥与外部进程，可直接进 CI。

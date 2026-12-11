@@ -24,9 +24,10 @@ import java.util.Map;
  * that executes local {@link RuntimeTool}s now drives remote MCP tools, so mock and
  * real models behave identically.
  *
- * <p>Start the server first ({@code jagent-mcp-server}, port 8080), then run:
+ * <p>Set {@code OPENAI_API_KEY} / {@code OPENAI_BASE_URL} for your OpenAI-compatible
+ * endpoint, start the server first ({@code jagent-mcp-server}, port 8080), then run:
  * <pre>
- * OPENAI_API_KEY=... mvn spring-boot:run -pl jagent-examples-mcp/jagent-mcp-client
+ * mvn spring-boot:run -pl jagent-examples-mcp/jagent-mcp-client
  * </pre>
  */
 @SpringBootApplication
