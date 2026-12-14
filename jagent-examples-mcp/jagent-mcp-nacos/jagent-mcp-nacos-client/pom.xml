@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.jagent</groupId>
+        <artifactId>jagent-mcp-nacos</artifactId>
+        <version>0.1.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>jagent-mcp-nacos-client</artifactId>
+    <name>${project.artifactId}</name>
+    <description>MCP client that discovers server instances from Nacos and manages MCP connections dynamically instead of pointing at a hard-coded URL</description>
+
+    <dependencies>
+        <!-- OpenAI-compatible chat model -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-starter-model-openai</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-client-chat</artifactId>
+        </dependency>
+        <!-- Manual MCP client wiring: SyncMcpToolCallbackProvider (spring-ai-mcp),
+             McpClient / transports (mcp-core), @McpTool event classes (annotations).
+             No starter here: connections are built by hand from discovered addresses -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-mcp</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-mcp-annotations</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.modelcontextprotocol.sdk</groupId>
+            <artifactId>mcp-core</artifactId>
+            <!-- aligned with the sdk version pulled in by spring-ai-mcp 2.1.0 -->
+            <version>2.2.0</version>
+        </dependency>
+        <!-- Service discovery: raw nacos-client SDK. The NamingService bean is
+             built by NacosNamingConfiguration - no Spring Cloud dependency needed
+             on the client side (avoids the Boot 4.2 vs Spring Cloud 5.0 mismatch) -->
+        <dependency>
+            <groupId>com.alibaba.nacos</groupId>
+            <artifactId>nacos-client</artifactId>
+            <version>3.1.1</version>
+        </dependency>
+    </dependencies>
+</project>
