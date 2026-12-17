@@ -80,7 +80,7 @@ public class ToolCallingExample {
                     .build();
 
             // 一次声明两个工具：模型自主决定调用哪个、调用几个
-            final String answer = client.prompt("今天是几号？")
+            final String answer = client.prompt("北京今天天气怎么样？今天是几号？")
                     .tools(weatherTools, dateCallback)
                     .call().content();
             System.out.println(answer);

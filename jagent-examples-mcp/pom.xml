@@ -19,5 +19,6 @@
         <module>jagent-mcp-server</module>
         <module>jagent-mcp-client</module>
         <module>jagent-mcp-nacos</module>
+        <module>jagent-mcp-registry</module>
     </modules>
 </project>

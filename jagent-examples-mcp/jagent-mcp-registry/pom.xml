@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.jagent</groupId>
+        <artifactId>jagent-examples-mcp</artifactId>
+        <version>0.1.0-SNAPSHOT</version>
+    </parent>
+
+    <artifactId>jagent-mcp-registry</artifactId>
+    <packaging>pom</packaging>
+    <name>${project.artifactId}</name>
+    <description>MCP registry example: the server registers its tool metadata (pushed to the Nacos MCP registry) and the client discovers servers through it</description>
+
+    <modules>
+        <module>jagent-mcp-registry-server</module>
+        <module>jagent-mcp-registry-client</module>
+    </modules>
+</project>
