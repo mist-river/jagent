@@ -79,6 +79,10 @@ nacos registry, DEFAULT_GROUP jagent-mcp-nacos-server 192.168.3.26:62332 registe
 
 ## 四、client 侧：发现的实现
 
+client 侧不引入 Spring Cloud，直接用 nacos-client SDK 的 `NamingService`：按服务名查实例、订阅变更，这两个动作都由它提供。整个 client 只有两部分：一个配置类、一个连接注册表。
+
+### 4.1 构建 NacosNamingService
+
 ```java
 @Configuration
 public class NacosNamingConfiguration {
@@ -206,6 +210,6 @@ MCP 连接刷新完成：当前 1 个实例
 - **server 侧**：一个依赖 + 一个服务名，注册全自动；
 - **client 侧**：注册表的本质是「以注册中心为准的对账」——先订阅后刷新、新增建连接、下线关连接；连接与工具清单都变成运行期状态；
 - **推送优于轮询**：gRPC 长连接上的实例变更推送让下线收敛到秒级，这是「无感知」的来源；
-- **生产注意**：示例把多个实例的工具全部汇总（同名单工具会带连接名前缀），真实场景一般会在多实例里挑一个调用或按工具路由；
+- **生产注意**：示例把多个实例的工具全部汇总，但 `SyncMcpToolCallbackProvider.syncToolCallbacks(...)` 生成工具名时默认不加前缀，多个实例返回同名工具会报 `Multiple tools with the same name`；真实场景一般会在多实例里挑一个调用，或按工具路由；
 
-下一篇回到 jagent 自己的 Agent 运行时：任务怎么提交、事件怎么拉取、工具循环怎么转。到那时，本地工具、MCP 工具、注册中心里新冒出来的工具，都会汇入同一个循环里。
+下一篇把工具清单也交给注册中心：Nacos MCP Registry。server 注册时把工具元数据一并写入 Nacos，client 从注册中心读取工具列表，调用时仍然连接 server。

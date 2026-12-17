@@ -211,7 +211,7 @@ Client 进程里的封装可以概括为「**properties 声明连接，自动装
    ```
 2. 启动时框架为每个连接建传输通道、发起 `initialize` 握手（2.2 节的报文）；
 3. 所有 `McpSyncClient` 汇入 `SyncMcpToolCallbackProvider`；
-4. 首次调用 `getToolCallbacks()` 时，对每个连接发 `tools/list`（2.3 节的报文），把响应里的每个工具包装成 `ToolCallback`——工具名加连接名前缀，避免多 server 工具重名冲突。
+4. 首次调用 `getToolCallbacks()` 时，对每个连接发 `tools/list`（2.3 节的报文），把响应里的每个工具包装成 `ToolCallback`——工具名默认保持原样（实测清单里就是 `getEmployeeContact`、`searchKnowledgeBase`）；出现重名时，默认的 `DefaultMcpToolNamePrefixGenerator` 给重复的那个加 `alt_1_` 这样的前缀。
 
 ### 3.3 桥接的意义：ToolCallback 同构
 
@@ -318,4 +318,4 @@ Client                 llm(模型)                Server
 - Spring AI 的封装分两层：官方 SDK 实现协议细节，Spring AI 实现注解扫描、自动装配与 ToolCallback 桥接；桥接之后，MCP 工具与本地工具在 `ChatClient` 面前完全同构；
 - 配套示例的最小闭环：server 写 `@McpTool` 工具，client 注入 Provider 拿 `ToolCallback[]`，其余全部自动装配。
 
-下一篇进入 jagent 自己的 Agent 运行时：任务怎么提交、事件怎么拉取、工具循环怎么转。到那时，本地工具、MCP 工具都会汇入同一个循环里。
+下一篇把写死在配置里的 server 地址换成注册中心：服务发现、订阅刷新，实例上下线时 client 自动建连或断连，不用重启。

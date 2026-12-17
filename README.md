@@ -1,9 +1,10 @@
 # JAgent
 
-JAgent 是一个基于 [Spring AI](https://spring.io/projects/spring-ai) 的 Java Agent 脚手架，包含两部分：
+JAgent 是一个基于 [Spring AI](https://spring.io/projects/spring-ai) 的 Java Agent 脚手架，包含三部分：
 
 1. **jagent-runtime** —— 轻量、通用的 Agent 运行时（自研编排：工具循环 / 状态机 / 事件流 / 退避重试 / 工作区），不绑定任何业务领域；
-2. **jagent-examples** —— Spring AI 常见用法示例集（ChatClient、工具调用、多模型路由、结构化输出、离线 Mock 测试、运行时快速上手）。
+2. **jagent-examples** —— Spring AI 常见用法示例集（ChatClient、工具调用、多模型路由、结构化输出、离线 Mock 测试、运行时快速上手）；
+3. **jagent-examples-mcp** —— MCP 示例集（server / client 直连、Nacos 服务发现、Nacos MCP Registry）。
 
 运行时定位是**通用的**：任何想在自己的 Java 应用中接入 LLM Agent 能力的项目，都可以把 jagent-runtime 作为依赖，通过「目标（Goal）+ 工具（RuntimeTool）」把业务能力交给 Agent 编排，业务侧无需关心模型协议与工具循环细节。
 
@@ -21,8 +22,8 @@ JAgent 是一个基于 [Spring AI](https://spring.io/projects/spring-ai) 的 Jav
 | 模块 | 说明 |
 | --- | --- |
 | `jagent-runtime` | AgentRuntime SPI + 自研编排实现 + MockChatModel + Spring Boot 自动装配 |
-| `jagent-examples` | 8 个可运行的 Spring AI 用法示例（见下） |
-| `jagent-examples-mcp` | MCP 示例：企业 API 网关作为 MCP server + Agent 客户端经运行时工具循环消费 |
+| `jagent-examples` | 9 个可运行的 Spring AI 用法示例（见下） |
+| `jagent-examples-mcp` | MCP 示例：server / client 直连、Nacos 服务发现、Nacos MCP Registry |
 
 ## 快速开始
 
@@ -131,15 +132,19 @@ mvn spring-boot:run -pl jagent-examples \
 
 ## MCP 示例（jagent-examples-mcp）
 
-MCP（Model Context Protocol）示例分两个子模块，演示把内部业务系统（模拟）暴露为 MCP 工具，并由客户端跨进程消费：
+MCP（Model Context Protocol）示例，演示把内部业务系统（模拟）暴露为 MCP 工具，并由客户端跨进程消费：
 
 | 子模块 | 入口类 | 说明 |
 | --- | --- | --- |
 | `jagent-mcp-server` | `com.jagent.examples.mcp.server.McpServerExample` | `@McpTool` 暴露知识库搜索与员工通讯录工具，Streamable-HTTP 协议（`POST /mcp`），无模型依赖 |
 | `jagent-mcp-client` | `com.jagent.examples.mcp.client.quickstart.McpClientQuickstartExample` | 最小闭环：启动时发现远端工具（tools/list），打印工具清单，由模型经 `ChatClient` 自主调用 MCP 工具回答问题 |
 | `jagent-mcp-client` | `com.jagent.examples.mcp.client.McpClientExample` | 进阶：MCP 工具接入 Agent 运行时，经 `AgentRuntime.submit(goal, tools, externalCallbacks)` 由运行时工具循环驱动 |
+| `jagent-mcp-nacos/jagent-mcp-nacos-server` | `com.jagent.examples.mcp.nacos.server.NacosMcpServerExample` | server 注册到 Nacos（随机端口，`spring.cloud.nacos.discovery`） |
+| `jagent-mcp-nacos/jagent-mcp-nacos-client` | `com.jagent.examples.mcp.nacos.client.NacosMcpClientExample` | client 从 Nacos 按服务名发现实例、订阅变更，实例上下线自动建连 / 断连 |
+| `jagent-mcp-registry/jagent-mcp-registry-server` | `com.jagent.examples.mcp.registry.server.NacosMcpRegistryServerExample` | server 启动时把实例地址和工具元数据（`toolSpec`）注册到 Nacos MCP Registry（需 Nacos 3.x 开启鉴权） |
+| `jagent-mcp-registry/jagent-mcp-registry-client` | `com.jagent.examples.mcp.registry.client.JAgentMcpRegistryClientExample` | client 用 `spring-ai-alibaba-starter-mcp-distributed` 从 MCP Registry 读取工具列表并自动建连 |
 
-运行前先设置 `OPENAI_API_KEY` / `OPENAI_BASE_URL`（见上文「连接模型」）。启动顺序不能反：MCP client 启动时会立刻向 server 发起 `initialize` 握手，因此必须先启动 server（终端 1）再运行 client（终端 2）；若 server 未启动，client 会以 `Client failed to initialize by explicit API call` 报错退出：
+运行前先设置 `OPENAI_API_KEY` / `OPENAI_BASE_URL`（见上文「连接模型」）。启动顺序不能反：MCP client 启动时会立刻向 server 发起 `initialize` 握手，因此必须先启动 server（终端 1）再运行 client（终端 2）；若 server 未启动，client 会以 `Client failed to initialize by explicit API call` 报错退出。`jagent-mcp-nacos` 与 `jagent-mcp-registry` 同理：先启动 Nacos（3.x，MCP Registry 场景需开启鉴权）和对应 server，再运行 client；registry client 在 server 未启动时会报 `[Nacos Mcp Sync Client] No McpSyncClient available`：
 
 ```bash
 # 终端 1：MCP server（监听 8080）
